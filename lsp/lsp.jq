@@ -91,6 +91,35 @@ def pos_to_lc($line_lens):
     }
   );
 
+                #   { str: .str
+                # , start: .start
+                # , stop: .stop
+                # , type: "binding"
+                # , uri: $uri
+                # , args: []
+
+def jq_lsp_comments_to_env:
+  [ [splits("\n"; "")]
+  | to_entries[] as {key: $line_nr, value: $line}
+  | $line
+  | scan("^\\s*#\\s*jq-lsp:\\s*(.*)$")[0]
+  | debug
+  | if startswith("--") then
+      # TODO: only valid idents
+      ( split("\\s+"; "")
+      | { name: ("$" + .[1])
+        , line: ($line_nr + 1)
+        , type: "binding"
+        , uri: ""
+        , args: []
+        }
+      )
+    else
+      "asd"
+    end
+
+  ];
+
 def in_range($start; $stop): . >= $start and . <= $stop;
 
 
@@ -901,6 +930,7 @@ def main:
       . # ignored
     elif $opt != null then
       ("Unknown option \($opt)\n") | stderr | halt
+    else
+      loop(serve)
     end
-  | loop(serve)
   );

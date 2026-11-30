@@ -1,4 +1,7 @@
 # jq-lsp: --arg a aaa
+#jq-lsp:--arg   a1    aaa
+#  jq-lsp:  --arg   a2   aaa
+# jq-lsp:  --arg   a_b   aaa
 # jq-lsp: --jsonarg b bbb
 # jq-lsp: --rawfile c ccc
 # jq-lsp: --slurpfile d ddd
@@ -7,7 +10,8 @@
 
 def f:
     $a,
-    $b,
+    $a1,
+    $b2,
     $c,
     $d,
     $foo,
