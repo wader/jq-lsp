@@ -98,25 +98,32 @@ def pos_to_lc($line_lens):
                 # , uri: $uri
                 # , args: []
 
-def jq_lsp_comments_to_env:
-  [ [splits("\n"; "")]
-  | to_entries[] as {key: $line_nr, value: $line}
-  | $line
-  | scan("^\\s*#\\s*jq-lsp:\\s*(.*)$")[0]
-  | debug
-  | if startswith("--") then
-      # TODO: only valid idents
-      ( split("\\s+"; "")
-      | { name: ("$" + .[1])
-        , line: ($line_nr + 1)
-        , type: "binding"
-        , uri: ""
-        , args: []
-        }
-      )
-    else
-      "asd"
-    end
+def jq_lsp_comments_to_env($uri):
+  [ match("\\s*#\\s*jq-lsp:\\s*(.*)"; "g") as $lm
+  | $lm.string
+  | match("\\$[_a-zA-Z][_a-zA-Z0-9]*"; "g")
+  | { name: .string
+    , start: ($lm.offset + .offset)
+    , stop: ($lm.offset + .offset + .length)
+    , type: "binding"
+    , uri: $uri
+    , args: []
+    }
+  # | debug(["scan", .])
+  # | if startswith("$") then
+  #     # TODO: only valid idents
+  #     ( match("\\$[_a-zA-Z][_a-zA-Z0-9]*"; "g")
+  #     | debug(["words", .])
+  #     | { name: .
+  #       , line: ($line_nr + 1)
+  #       , type: "binding"
+  #       , uri: ""
+  #       , args: []
+  #       }
+  #     )
+  #   else
+  #     "asd"
+  #   end
 
   ];
 
