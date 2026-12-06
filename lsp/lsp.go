@@ -331,6 +331,79 @@ func utf16Pos(s string, o int) int {
 	return p
 }
 
+func parseCommentFuncDefs(payload string, baseOffset int) []any {
+	q, err := gojqparser.Parse(payload)
+	if err != nil || len(q.FuncDefs) == 0 {
+		return nil
+	}
+	// adjust start/stop from where the comment it
+	for _, fd := range q.FuncDefs {
+		gojqparser.Walk(fd, func(t *gojqparser.Token) {
+			t.Start += baseOffset
+			t.Stop += baseOffset
+		})
+	}
+	b, err := json.Marshal(q.FuncDefs)
+	if err != nil {
+		return nil
+	}
+	var fdefs []any
+	if err := json.Unmarshal(b, &fdefs); err != nil {
+		return nil
+	}
+	return fdefs
+}
+
+func extractCommentFuncDefs(s string) []any {
+	var defs []any
+	for i := 0; i < len(s); {
+		// skip string literals so '#' inside strings is not treated as a comment.
+		if s[i] == '"' {
+			i++
+			for i < len(s) {
+				if s[i] == '\\' {
+					i++
+					if i < len(s) {
+						i++
+					}
+					continue
+				}
+				if s[i] == '"' {
+					i++
+					break
+				}
+				i++
+			}
+			continue
+		}
+		if s[i] == '#' {
+			rest := s[i+1:]
+			j := len(rest) - len(strings.TrimLeft(rest, " \t"))
+			const prefix = "jq-lsp:"
+			if strings.HasPrefix(rest[j:], prefix) {
+				payload := rest[j+len(prefix):]
+				if k := strings.IndexAny(payload, "\n\r"); k >= 0 {
+					payload = payload[:k]
+				}
+				if strings.TrimSpace(payload) != "" {
+					baseOffset := i + 1 + j + len(prefix)
+					defs = append(defs, parseCommentFuncDefs(payload, baseOffset)...)
+				}
+				i += 1 + j + len(prefix) + len(payload)
+				continue
+			}
+			if nl := strings.IndexByte(s[i:], '\n'); nl >= 0 {
+				i += nl
+			} else {
+				i = len(s)
+			}
+			continue
+		}
+		i++
+	}
+	return defs
+}
+
 func (i *interp) queryFromString(c any, a []any) any {
 	s, err := toString(c)
 	if err != nil {
@@ -353,6 +426,12 @@ func (i *interp) queryFromString(c any, a []any) any {
 	var query any
 	if err := json.Unmarshal(b, &query); err != nil {
 		return err
+	}
+
+	if m, ok := query.(map[string]any); ok {
+		if defs := extractCommentFuncDefs(s); len(defs) > 0 {
+			m["jqlsp_directive_func_defs"] = defs
+		}
 	}
 
 	return map[string]any{

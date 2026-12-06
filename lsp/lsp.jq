@@ -459,13 +459,16 @@ def query_walk($uri; $start_env; f):
       ( [{include_path: {str: ".jq-lsp"}}]
       | map(_import_env)
       ) as $dotjqlsp_envs
+    | ( (.jqlsp_directive_func_defs // [])
+      | map(_func_def_env($uri))
+      ) as $directive_envs
     | ( (.imports // [])
       | map(_import_env)
       ) as $imports_envs
     | ( (.func_defs // [])
       | map(_func_def_env($uri))
       ) as $funcdef_envs
-    | ($start_env + $dotjqlsp_envs + $imports_envs + $funcdef_envs) as $env
+    | ($start_env + $dotjqlsp_envs + $directive_envs + $imports_envs + $funcdef_envs) as $env
     # | debug({_t: .})
     # | debug({$start_env})
     # | debug({$imports_envs})
@@ -485,7 +488,7 @@ def query_walk($uri; $start_env; f):
           ) as $argsenv
         | .body
         # should only see previously defined functions plus arguments
-        | _t($start_env + $imports_envs + $funcdef_envs[0:$i+1] + $argsenv)
+        | _t($start_env + $dotjqlsp_envs + $directive_envs + $imports_envs + $funcdef_envs[0:$i+1] + $argsenv)
         )
       else empty
       end
