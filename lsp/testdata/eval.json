@@ -1,0 +1,10 @@
+[
+    {
+        "request": {
+            "id": 1,
+            "jsonrpc": "2.0",
+            "method": "initialize"
+        },
+        "response": {}
+    }
+]
