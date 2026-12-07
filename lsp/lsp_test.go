@@ -46,6 +46,30 @@ func replaceTextFile(t *testing.T, v any, readFile func(s string) ([]byte, error
 	}
 }
 
+// readFile reads files relative to the test's testdata dir, readFileOrEmpty
+// returns nil for missing files and testName is derived from the test file path
+func testReaders(t *testing.T, path string) (readFile func(s string) ([]byte, error), readFileOrEmpty func(s string) []byte, testName string) {
+	t.Helper()
+
+	testBaseDir := filepath.Dir(path)
+	testBase := filepath.Base(path)
+	testName = testBase[0 : len(testBase)-len(filepath.Ext(testBase))]
+
+	readFile = func(s string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(testBaseDir, s))
+	}
+	readFileOrEmpty = func(s string) []byte {
+		b, err := readFile(s)
+		if err != nil {
+			return nil
+		}
+		return b
+	}
+
+	return readFile, readFileOrEmpty, testName
+}
+
+// *.json request/response tests
 func TestLSP(t *testing.T) {
 	difftest.TestWithOptions(t, difftest.Options{
 		Path:        "testdata",
@@ -53,20 +77,7 @@ func TestLSP(t *testing.T) {
 		ColorDiff:   os.Getenv("TEST_COLOR") != "",
 		WriteOutput: *update,
 		Fn: func(t *testing.T, path string, input string) (string, string, error) {
-			testBaseDir := filepath.Dir(path)
-			testBase := filepath.Base(path)
-			testName := testBase[0 : len(testBase)-len(filepath.Ext(testBase))]
-
-			readFile := func(s string) ([]byte, error) {
-				return os.ReadFile(filepath.Join(testBaseDir, s))
-			}
-			readFileOrEmpty := func(s string) []byte {
-				b, err := readFile(s)
-				if err != nil {
-					return nil
-				}
-				return b
-			}
+			readFile, readFileOrEmpty, testName := testReaders(t, path)
 
 			type request struct {
 				Request  any `json:"request"`
@@ -146,6 +157,40 @@ func TestLSP(t *testing.T) {
 			}
 
 			return path, actualRequests.String(), nil
+		},
+	})
+}
+
+// *.stdout cli tests
+func TestCLI(t *testing.T) {
+	difftest.TestWithOptions(t, difftest.Options{
+		Path:        "testdata",
+		Pattern:     "*.stdout",
+		ColorDiff:   os.Getenv("TEST_COLOR") != "",
+		WriteOutput: *update,
+		Fn: func(t *testing.T, path string, input string) (string, string, error) {
+			readFile, readFileOrEmpty, testName := testReaders(t, path)
+
+			actualStdout := &bytes.Buffer{}
+			actualStderr := &bytes.Buffer{}
+			_, err := lsp.Run(lsp.Env{
+				Version:  "test-version",
+				ReadFile: readFile,
+				Stdin:    bytes.NewReader(nil),
+				Stdout:   actualStdout,
+				Stderr:   actualStderr,
+				Args:     strings.Split(string(readFileOrEmpty(testName+".args")), " "),
+				Environ:  strings.Split(string(readFileOrEmpty(testName+".environ")), " "),
+			})
+			if err != nil {
+				return "", "", err
+			}
+
+			if actualStderr.Len() > 0 {
+				t.Logf("stderr:\n%s\n", actualStderr)
+			}
+
+			return path, actualStdout.String(), nil
 		},
 	})
 }
