@@ -897,10 +897,9 @@ def main:
       ( eval($arg)
       , halt
       )
-    elif $opt == "--stdio" then
-      . # ignored
-    elif $opt != null then
+    elif $opt == "--stdio" or $opt == null then # stdio is the default
+      loop(serve)
+    else
       ("Unknown option \($opt)\n") | stderr | halt
     end
-  | loop(serve)
   );
