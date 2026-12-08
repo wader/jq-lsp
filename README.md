@@ -62,6 +62,12 @@ def fetch: empty;    # adds function fetch/0
 def $OPTIONS: empty; # adds variable $OPTIONS
 ```
 
+You can also define per-file builtins with comments:
+```jq
+# jq-lsp: def fetch: empty;
+# jq-lsp: def $OPTIONS: empty;
+```
+
 ## Development
 
 ```sh
